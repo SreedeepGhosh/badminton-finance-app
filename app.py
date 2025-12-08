@@ -43,6 +43,52 @@ if "show_qr" not in st.session_state:
 if "show_qr_register" not in st.session_state:
     st.session_state.show_qr_register = False
 
+# --- MOBILE-FRIENDLY LAYOUT TWEAKS ---
+st.markdown(
+    """
+    <style>
+    /* Stack columns and reduce padding on small screens */
+    @media (max-width: 768px) {
+        .block-container { padding: 1rem 0.75rem; }
+        [data-testid="column"] { flex: 1 1 100% !important; width: 100% !important; }
+        .stButton > button { width: 100%; }
+        button[kind="primary"], button[kind="secondary"] { width: 100% !important; }
+        .stRadio > div { flex-direction: column; gap: 0.35rem; }
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+# --- SIMPLE PASSWORD GATE ---
+# Set APP_PASSWORD in .streamlit/secrets.toml under [auth] section:
+# [auth]
+# app_password = "your_password"
+def check_password():
+    """Basic password gate to prevent unauthorized access."""
+    if st.session_state.get("password_correct"):
+        return True
+
+    st.markdown("#### Enter password to access the dashboard")
+    st.text_input("Password", type="password", key="password_input")
+
+    if st.button("Unlock"):
+        secret_pw = st.secrets.get("auth", {}).get("app_password")
+        entered = st.session_state.get("password_input", "")
+        if secret_pw and entered == secret_pw:
+            st.session_state.password_correct = True
+            st.success("Access granted.")
+            return True
+        else:
+            st.session_state.password_correct = False
+            st.error("Incorrect password.")
+
+    return False
+
+# Block the app if password not verified
+if not check_password():
+    st.stop()
+
 # Initialize Supabase Connection
 # @st.cache_resource
 def init_supabase():
@@ -303,9 +349,9 @@ with tab2:
                 if not df_income.empty:
                     history = df_income[df_income['member_id'] == mem['id']]
                     if not history.empty:
-                        display_hist = history[['payment_date', 'amount']].sort_values(by='payment_date', ascending=False).copy()
-                        display_hist['amount'] = display_hist['amount'].apply(lambda x: f"₹ {x:,.2f}")
-                        st.table(display_hist)
+                                display_hist = history[['payment_date', 'amount']].sort_values(by='payment_date', ascending=False).copy()
+                                display_hist['amount'] = display_hist['amount'].apply(lambda x: f"₹ {x:,.2f}")
+                                st.dataframe(display_hist, use_container_width=True)
                     else:
                         st.write("No payments made yet.")
                 st.markdown("---")
